@@ -1,6 +1,9 @@
 package com.example.univalle_mobile_dogapp_equipo_tres.utils
 
 object Constants {
+    // Splash
+    const val SPLASH_DURATION_MS = 5_000L
+
     // Local database
     const val DATABASE_NAME = "dogapp_database"
     const val TABLE_APPOINTMENTS = "appointments"

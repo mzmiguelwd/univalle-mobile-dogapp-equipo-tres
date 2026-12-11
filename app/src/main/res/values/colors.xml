@@ -4,7 +4,9 @@
     <color name="pink">#F05861</color>
     <color name="purple">#6750A4</color>
     <color name="dark_blue">#1F2A44</color>
+    <color name="splash_blue">#1E2833</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="hint_gray">#9E9E9E</color>
+    <color name="login_stroke_gray">#4A535C</color>
 </resources>
