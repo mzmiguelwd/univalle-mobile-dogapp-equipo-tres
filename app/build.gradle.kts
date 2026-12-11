@@ -56,16 +56,14 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
 
-    // Navigation, Lifecycle, Biometrics
+    // Navigation, Lifecycle
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.fragment.ktx)
-    implementation(libs.androidx.biometric)
 
-    // Lottie e images
-    implementation(libs.lottie)
+    // Images
     implementation(libs.coil)
 
     // Inyección de dependencias: Dagger Hilt
