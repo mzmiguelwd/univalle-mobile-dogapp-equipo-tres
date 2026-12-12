@@ -4,9 +4,18 @@ object Constants {
     // Splash
     const val SPLASH_DURATION_MS = 5_000L
 
-    // Local database
-    const val DATABASE_NAME = "dogapp_database"
-    const val TABLE_APPOINTMENTS = "appointments"
+    // Firestore: colecciones y campos
+    const val COLLECTION_APPOINTMENTS = "appointments"
+    const val COLLECTION_COUNTERS = "counters"
+    const val DOCUMENT_APPOINTMENTS_COUNTER = "appointments"
+    const val FIELD_LAST_TURN = "lastTurn"
+    const val FIELD_ID = "id"
+    const val FIELD_PET_NAME = "petName"
+    const val FIELD_BREED = "breed"
+    const val FIELD_OWNER_NAME = "ownerName"
+    const val FIELD_PHONE = "phone"
+    const val FIELD_SYMPTOM = "symptom"
+    const val FIELD_IMAGE_URL = "imageUrl"
 
     // Remote API
     const val BASE_URL = "https://dog.ceo/api/"
