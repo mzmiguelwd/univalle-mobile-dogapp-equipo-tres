@@ -5,22 +5,25 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
+import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.univalle_mobile_dogapp_equipo_tres.R
 import com.example.univalle_mobile_dogapp_equipo_tres.databinding.FragmentHomeBinding
 import com.example.univalle_mobile_dogapp_equipo_tres.utils.Constants
 import com.example.univalle_mobile_dogapp_equipo_tres.view.adapter.AppointmentAdapter
-import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.AppointmentViewModel
+import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.HomeViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
-    private lateinit var viewModel: AppointmentViewModel
+    private val viewModel: HomeViewModel by viewModels()
     private lateinit var adapter: AppointmentAdapter
 
     override fun onCreateView(
@@ -35,14 +38,13 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewModel = ViewModelProvider(requireActivity())[AppointmentViewModel::class.java]
-
         setupRecyclerView()
         setupListeners()
         observeAppointments()
     }
 
     private fun setupRecyclerView() {
+        // Criterio 5: al tocar un ítem se navega al detalle de la cita
         adapter = AppointmentAdapter { appointment ->
             val args = bundleOf(Constants.ARG_APPOINTMENT_ID to appointment.id)
             findNavController().navigate(
@@ -55,13 +57,16 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupListeners() {
+        // Criterio 4: el botón flotante lleva a Nueva Cita
         binding.fabAddAppointment.setOnClickListener {
             findNavController().navigate(R.id.action_homeFragment_to_newAppointmentFragment)
         }
     }
 
     private fun observeAppointments() {
-        viewModel.allAppointments.observe(viewLifecycleOwner) { appointments ->
+        // Criterio 6: la lista llega de Firestore; el loading se oculta con la primera respuesta
+        viewModel.appointments.observe(viewLifecycleOwner) { appointments ->
+            binding.progressBar.isVisible = false
             adapter.submitList(appointments)
         }
     }

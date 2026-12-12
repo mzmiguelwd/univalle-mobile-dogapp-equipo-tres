@@ -1,20 +1,23 @@
 package com.example.univalle_mobile_dogapp_equipo_tres.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.univalle_mobile_dogapp_equipo_tres.data.AppointmentDB
 import com.example.univalle_mobile_dogapp_equipo_tres.model.Appointment
 import com.example.univalle_mobile_dogapp_equipo_tres.repository.AppointmentRepository
+import com.example.univalle_mobile_dogapp_equipo_tres.repository.DogRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-class AppointmentViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository: AppointmentRepository
-
-    val allAppointments: LiveData<List<Appointment>>
+// ViewModel compartido por Nueva Cita, Detalle y Editar mientras cada HU crea el suyo.
+// Ya usa Firestore y Hilt; el Home tiene su propio HomeViewModel (HU 2.0).
+@HiltViewModel
+class AppointmentViewModel @Inject constructor(
+    private val appointmentRepository: AppointmentRepository,
+    private val dogRepository: DogRepository
+) : ViewModel() {
 
     private val _selectedAppointment = MutableLiveData<Appointment?>()
     val selectedAppointment: LiveData<Appointment?> = _selectedAppointment
@@ -34,16 +37,10 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
     private val _updateSuccess = MutableLiveData(false)
     val updateSuccess: LiveData<Boolean> = _updateSuccess
 
-    init {
-        val dao = AppointmentDB.getDatabase(application).appointmentDao()
-        repository = AppointmentRepository(dao)
-        allAppointments = repository.allAppointments
-    }
-
     fun loadBreeds() {
         if (!_breeds.value.isNullOrEmpty()) return
         viewModelScope.launch {
-            _breeds.value = repository.getAllBreeds()
+            _breeds.value = dogRepository.getAllBreeds()
         }
     }
 
@@ -56,7 +53,7 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
     ) {
         viewModelScope.launch {
             _isLoading.value = true
-            val imageUrl = repository.getDogImageByBreed(breed)
+            val imageUrl = dogRepository.getDogImageByBreed(breed)
             val appointment = Appointment(
                 petName = petName.trim(),
                 breed = breed.trim(),
@@ -65,9 +62,9 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
                 symptom = symptom,
                 imageUrl = imageUrl
             )
-            repository.insertAppointment(appointment)
+            val turn = appointmentRepository.createAppointment(appointment)
             _isLoading.value = false
-            _saveSuccess.value = true
+            _saveSuccess.value = turn != null
         }
     }
 
@@ -77,27 +74,16 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
 
     fun loadAppointmentById(id: Int) {
         viewModelScope.launch {
-            _selectedAppointment.value = repository.getAppointmentById(id)
-        }
-    }
-
-    fun insertAppointment(appointment: Appointment) {
-        viewModelScope.launch {
-            repository.insertAppointment(appointment)
-        }
-    }
-
-    fun updateAppointment(appointment: Appointment) {
-        viewModelScope.launch {
-            repository.updateAppointment(appointment)
+            _selectedAppointment.value = appointmentRepository.getAppointmentById(id)
         }
     }
 
     fun deleteAppointment(appointment: Appointment) {
         viewModelScope.launch {
-            repository.deleteAppointment(appointment)
-            _selectedAppointment.value = null
-            _deleteSuccess.value = true
+            if (appointmentRepository.deleteAppointment(appointment.id)) {
+                _selectedAppointment.value = null
+                _deleteSuccess.value = true
+            }
         }
     }
 
@@ -117,7 +103,7 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
             val trimmedBreed = breed.trim()
             val breedChanged = !trimmedBreed.equals(original.breed.trim(), ignoreCase = true)
             val updatedImageUrl = if (breedChanged || original.imageUrl.isBlank()) {
-                repository.getDogImageByBreed(trimmedBreed)
+                dogRepository.getDogImageByBreed(trimmedBreed)
             } else {
                 original.imageUrl
             }
@@ -129,10 +115,10 @@ class AppointmentViewModel(application: Application) : AndroidViewModel(applicat
                 phone = phone.trim(),
                 imageUrl = updatedImageUrl
             )
-            repository.updateAppointment(updatedAppointment)
-            _selectedAppointment.value = updatedAppointment
+            val updated = appointmentRepository.updateAppointment(updatedAppointment)
+            if (updated) _selectedAppointment.value = updatedAppointment
             _isLoading.value = false
-            _updateSuccess.value = true
+            _updateSuccess.value = updated
         }
     }
 
