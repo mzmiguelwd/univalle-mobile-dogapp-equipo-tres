@@ -10,19 +10,21 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
+import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import com.example.univalle_mobile_dogapp_equipo_tres.R
 import com.example.univalle_mobile_dogapp_equipo_tres.databinding.FragmentNewAppointmentBinding
 import com.example.univalle_mobile_dogapp_equipo_tres.utils.Constants
-import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.AppointmentViewModel
+import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.NewAppointmentViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class NewAppointmentFragment : Fragment() {
 
     private var _binding: FragmentNewAppointmentBinding? = null
     private val binding get() = _binding!!
 
-    private lateinit var viewModel: AppointmentViewModel
+    private val viewModel: NewAppointmentViewModel by viewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -36,7 +38,6 @@ class NewAppointmentFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewModel = ViewModelProvider(requireActivity())[AppointmentViewModel::class.java]
 
         setupSymptomsSpinner()
         setupInputListeners()
@@ -57,13 +58,19 @@ class NewAppointmentFragment : Fragment() {
     }
 
     private fun setupInputListeners() {
-        val textWatcher = { updateSaveButtonState() }
-        binding.etPetName.doAfterTextChanged { textWatcher() }
-        binding.actvBreed.doAfterTextChanged { textWatcher() }
-        binding.etOwnerName.doAfterTextChanged { textWatcher() }
-        binding.etPhone.doAfterTextChanged { textWatcher() }
+        binding.etPetName.doAfterTextChanged { notifyFieldsChanged() }
+        binding.actvBreed.doAfterTextChanged { notifyFieldsChanged() }
+        binding.etOwnerName.doAfterTextChanged { notifyFieldsChanged() }
+        binding.etPhone.doAfterTextChanged { notifyFieldsChanged() }
+    }
 
-        updateSaveButtonState()
+    private fun notifyFieldsChanged() {
+        viewModel.onFieldsChanged(
+            petName = binding.etPetName.text.toString(),
+            breed = binding.actvBreed.text.toString(),
+            ownerName = binding.etOwnerName.text.toString(),
+            phone = binding.etPhone.text.toString()
+        )
     }
 
     private fun setupButtons() {
@@ -72,18 +79,8 @@ class NewAppointmentFragment : Fragment() {
         }
 
         binding.btnSaveAppointment.setOnClickListener {
-            if (viewModel.isLoading.value == true) return@setOnClickListener
 
-            if (binding.spSymptoms.selectedItemPosition == 0) {
-                Toast.makeText(
-                    requireContext(),
-                    "Selecciona un síntoma",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@setOnClickListener
-            }
-
-            viewModel.createAppointment(
+            viewModel.saveAppointment(
                 petName = binding.etPetName.text.toString(),
                 breed = binding.actvBreed.text.toString(),
                 ownerName = binding.etOwnerName.text.toString(),
@@ -103,25 +100,34 @@ class NewAppointmentFragment : Fragment() {
             binding.actvBreed.setAdapter(breedAdapter)
         }
 
+        viewModel.isFormValid.observe(viewLifecycleOwner) { updateSaveButtonState() }
+
         viewModel.isLoading.observe(viewLifecycleOwner) { isLoading ->
             binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
             updateSaveButtonState()
         }
 
+        viewModel.showSymptomError.observe(viewLifecycleOwner) { show ->
+            if (show) {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.select_symptom),
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.onSymptomErrorShown()
+            }
+        }
+
         viewModel.saveSuccess.observe(viewLifecycleOwner) { saved ->
             if (saved) {
-                viewModel.resetSaveSuccess()
+                viewModel.onSaveHandled()
                 findNavController().popBackStack()
             }
         }
     }
 
     private fun updateSaveButtonState() {
-        val allFieldsFilled =
-            !binding.etPetName.text.isNullOrBlank() &&
-                    !binding.actvBreed.text.isNullOrBlank() &&
-                    !binding.etOwnerName.text.isNullOrBlank() &&
-                    !binding.etPhone.text.isNullOrBlank()
+        val allFieldsFilled = viewModel.isFormValid.value == true
 
         val isLoading = viewModel.isLoading.value == true
 

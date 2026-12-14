@@ -9,4 +9,7 @@
     <string name="register_button">Regístrate</string>
     <string name="login_error">Login incorrecto</string>
     <string name="register_error">Error en el registro</string>
+
+    <!-- Nueva Cita -->
+    <string name="select_symptom">Selecciona un síntoma</string>
 </resources>
