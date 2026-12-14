@@ -28,9 +28,6 @@ class AppointmentViewModel @Inject constructor(
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
-    private val _saveSuccess = MutableLiveData(false)
-    val saveSuccess: LiveData<Boolean> = _saveSuccess
-
     private val _deleteSuccess = MutableLiveData(false)
     val deleteSuccess: LiveData<Boolean> = _deleteSuccess
 
@@ -42,34 +39,6 @@ class AppointmentViewModel @Inject constructor(
         viewModelScope.launch {
             _breeds.value = dogRepository.getAllBreeds()
         }
-    }
-
-    fun createAppointment(
-        petName: String,
-        breed: String,
-        ownerName: String,
-        phone: String,
-        symptom: String
-    ) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            val imageUrl = dogRepository.getDogImageByBreed(breed)
-            val appointment = Appointment(
-                petName = petName.trim(),
-                breed = breed.trim(),
-                ownerName = ownerName.trim(),
-                phone = phone.trim(),
-                symptom = symptom,
-                imageUrl = imageUrl
-            )
-            val turn = appointmentRepository.createAppointment(appointment)
-            _isLoading.value = false
-            _saveSuccess.value = turn != null
-        }
-    }
-
-    fun resetSaveSuccess() {
-        _saveSuccess.value = false
     }
 
     fun loadAppointmentById(id: Int) {
