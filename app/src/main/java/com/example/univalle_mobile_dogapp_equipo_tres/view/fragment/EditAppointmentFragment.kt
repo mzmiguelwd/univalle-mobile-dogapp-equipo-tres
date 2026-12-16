@@ -1,6 +1,5 @@
 package com.example.univalle_mobile_dogapp_equipo_tres.view.fragment
 
-
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -10,22 +9,22 @@ import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
+import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import com.example.univalle_mobile_dogapp_equipo_tres.R
 import com.example.univalle_mobile_dogapp_equipo_tres.databinding.FragmentEditAppointmentBinding
-import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.AppointmentViewModel
-import com.example.univalle_mobile_dogapp_equipo_tres.model.Appointment
 import com.example.univalle_mobile_dogapp_equipo_tres.utils.Constants
+import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.EditAppointmentViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class EditAppointmentFragment : Fragment() {
 
     private var _binding: FragmentEditAppointmentBinding? = null
     private val binding get() = _binding!!
 
-    private lateinit var viewModel: AppointmentViewModel
-    private var appointmentId: Int = -1
-    private var currentAppointment: Appointment? = null
+    private val viewModel: EditAppointmentViewModel by viewModels()
+
     private var isFormPopulated: Boolean = false
 
     override fun onCreateView(
@@ -39,28 +38,33 @@ class EditAppointmentFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        viewModel = ViewModelProvider(requireActivity())[AppointmentViewModel::class.java]
-        appointmentId = arguments?.getInt(Constants.ARG_APPOINTMENT_ID, -1) ?: -1
+        isFormPopulated = savedInstanceState != null
 
         setupInputListeners()
         setupButtons()
         observeViewModel()
 
         viewModel.loadBreeds()
+        val appointmentId = arguments?.getInt(Constants.ARG_APPOINTMENT_ID, -1) ?: -1
         if (appointmentId != -1) {
-            viewModel.loadAppointmentById(appointmentId)
+            viewModel.loadAppointment(appointmentId)
         }
     }
 
     private fun setupInputListeners() {
-        val textWatcher = { updateEditButtonState() }
-        binding.etPetName.doAfterTextChanged { textWatcher() }
-        binding.actvBreed.doAfterTextChanged { textWatcher() }
-        binding.etOwnerName.doAfterTextChanged { textWatcher() }
-        binding.etPhone.doAfterTextChanged { textWatcher() }
+        binding.etPetName.doAfterTextChanged { notifyFieldsChanged() }
+        binding.actvBreed.doAfterTextChanged { notifyFieldsChanged() }
+        binding.etOwnerName.doAfterTextChanged { notifyFieldsChanged() }
+        binding.etPhone.doAfterTextChanged { notifyFieldsChanged() }
+    }
 
-        updateEditButtonState()
+    private fun notifyFieldsChanged() {
+        viewModel.onFieldsChanged(
+            petName = binding.etPetName.text.toString(),
+            breed = binding.actvBreed.text.toString(),
+            ownerName = binding.etOwnerName.text.toString(),
+            phone = binding.etPhone.text.toString()
+        )
     }
 
     private fun setupButtons() {
@@ -69,11 +73,7 @@ class EditAppointmentFragment : Fragment() {
         }
 
         binding.btnEditAppointment.setOnClickListener {
-            if (viewModel.isLoading.value == true) return@setOnClickListener
-            val original = currentAppointment ?: return@setOnClickListener
-
-            viewModel.editAppointment(
-                original = original,
+            viewModel.updateAppointment(
                 petName = binding.etPetName.text.toString(),
                 breed = binding.actvBreed.text.toString(),
                 ownerName = binding.etOwnerName.text.toString(),
@@ -83,18 +83,13 @@ class EditAppointmentFragment : Fragment() {
     }
 
     private fun observeViewModel() {
-        viewModel.selectedAppointment.observe(viewLifecycleOwner) { appointment ->
-            if (appointment != null && appointment.id == appointmentId && !isFormPopulated) {
-                currentAppointment = appointment
+        viewModel.appointment.observe(viewLifecycleOwner) { appointment ->
+            if (appointment != null && !isFormPopulated) {
                 isFormPopulated = true
-
                 binding.etPetName.setText(appointment.petName)
-                // El segundo parámetro en false evita que el desplegable se abra automáticamente al precargar
                 binding.actvBreed.setText(appointment.breed, false)
                 binding.etOwnerName.setText(appointment.ownerName)
                 binding.etPhone.setText(appointment.phone)
-
-                updateEditButtonState()
             }
         }
 
@@ -107,6 +102,8 @@ class EditAppointmentFragment : Fragment() {
             binding.actvBreed.setAdapter(breedAdapter)
         }
 
+        viewModel.isFormValid.observe(viewLifecycleOwner) { updateEditButtonState() }
+
         viewModel.isLoading.observe(viewLifecycleOwner) { isLoading ->
             binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
             updateEditButtonState()
@@ -114,19 +111,14 @@ class EditAppointmentFragment : Fragment() {
 
         viewModel.updateSuccess.observe(viewLifecycleOwner) { updated ->
             if (updated) {
-                viewModel.resetUpdateSuccess()
+                viewModel.onUpdateHandled()
                 findNavController().navigate(R.id.action_editAppointmentFragment_to_homeFragment)
             }
         }
     }
 
     private fun updateEditButtonState() {
-        val allFieldsFilled =
-            !binding.etPetName.text.isNullOrBlank() &&
-                    !binding.actvBreed.text.isNullOrBlank() &&
-                    !binding.etOwnerName.text.isNullOrBlank() &&
-                    !binding.etPhone.text.isNullOrBlank()
-
+        val allFieldsFilled = viewModel.isFormValid.value == true
         val isLoading = viewModel.isLoading.value == true
 
         binding.btnEditAppointment.isEnabled = allFieldsFilled && !isLoading
