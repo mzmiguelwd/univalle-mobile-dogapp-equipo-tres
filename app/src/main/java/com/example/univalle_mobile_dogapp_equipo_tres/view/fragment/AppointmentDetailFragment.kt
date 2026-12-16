@@ -6,24 +6,22 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
+import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import coil.load
 import com.example.univalle_mobile_dogapp_equipo_tres.R
 import com.example.univalle_mobile_dogapp_equipo_tres.databinding.FragmentAppointmentDetailBinding
-import com.example.univalle_mobile_dogapp_equipo_tres.model.Appointment
 import com.example.univalle_mobile_dogapp_equipo_tres.utils.Constants
-import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.AppointmentViewModel
+import com.example.univalle_mobile_dogapp_equipo_tres.viewmodel.AppointmentDetailViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class AppointmentDetailFragment : Fragment() {
 
     private var _binding: FragmentAppointmentDetailBinding? = null
     private val binding get() = _binding!!
 
-    private lateinit var viewModel: AppointmentViewModel
-
-    private var appointmentId: Int = -1
-    private var currentAppointment: Appointment? = null
+    private val viewModel: AppointmentDetailViewModel by viewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,29 +35,26 @@ class AppointmentDetailFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        viewModel = ViewModelProvider(requireActivity())[AppointmentViewModel::class.java]
-        appointmentId = arguments?.getInt(Constants.ARG_APPOINTMENT_ID, -1) ?: -1
-
-        setupButtons()
+        setupListeners()
         observeViewModel()
 
-        viewModel.loadAppointmentById(appointmentId)
+        val appointmentId = arguments?.getInt(Constants.ARG_APPOINTMENT_ID, -1) ?: -1
+        if (appointmentId != -1) {
+            viewModel.loadAppointment(appointmentId)
+        }
     }
 
-    private fun setupButtons() {
-        // Criterio 1: la flecha de atrás regresa al Home
+    private fun setupListeners() {
         binding.btnBack.setOnClickListener {
             findNavController().popBackStack()
         }
 
-        // Criterio 4: elimina la cita de Room y regresa al Home
         binding.fabDelete.setOnClickListener {
-            currentAppointment?.let { viewModel.deleteAppointment(it) }
+            viewModel.deleteAppointment()
         }
 
-        // Criterio 5: navega a la HU 5.0 Editar Cita con el id de la cita
         binding.fabEdit.setOnClickListener {
-            currentAppointment?.let { appointment ->
+            viewModel.appointment.value?.let { appointment ->
                 val args = bundleOf(Constants.ARG_APPOINTMENT_ID to appointment.id)
                 findNavController().navigate(
                     R.id.action_appointmentDetailFragment_to_editAppointmentFragment,
@@ -70,29 +65,24 @@ class AppointmentDetailFragment : Fragment() {
     }
 
     private fun observeViewModel() {
-        viewModel.selectedAppointment.observe(viewLifecycleOwner) { appointment ->
-            // El ViewModel es compartido: se ignora una cita anterior que no sea la seleccionada
-            if (appointment == null || appointment.id != appointmentId) return@observe
-            showAppointment(appointment)
+        viewModel.appointment.observe(viewLifecycleOwner) { appointment ->
+            if (appointment != null) {
+                binding.appointment = appointment
+                binding.executePendingBindings()
+
+                binding.ivPetImage.load(appointment.imageUrl) {
+                    crossfade(true)
+                    placeholder(R.drawable.dog_head)
+                    error(R.drawable.dog_head)
+                }
+            }
         }
 
         viewModel.deleteSuccess.observe(viewLifecycleOwner) { deleted ->
             if (deleted) {
-                viewModel.resetDeleteSuccess()
+                viewModel.onDeleteHandled()
                 findNavController().popBackStack()
             }
-        }
-    }
-
-    private fun showAppointment(appointment: Appointment) {
-        currentAppointment = appointment
-        binding.appointment = appointment
-        binding.executePendingBindings()
-
-        binding.ivPetImage.load(appointment.imageUrl) {
-            crossfade(true)
-            placeholder(R.drawable.dog_head)
-            error(R.drawable.dog_head)
         }
     }
 
